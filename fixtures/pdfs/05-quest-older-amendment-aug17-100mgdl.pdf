@@ -1,0 +1,76 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+6 0 obj
+<< /Length 1110 >>
+stream
+BT
+/F2 14 Tf
+48 748 Td
+(SYNTHETIC LABORATORY REPORT ‚Äî INTERIM AMENDMENT \(AUG 17\)) Tj
+/F1 10 Tf
+0 -22 Td
+14 TL
+(Notice: Synthetic fixture for independent Levels-inspired prototype. Not a real medical record.) Tj
+T*
+(Patient: Elena Park \(Synthetic Member ID: member_elena_park\)) Tj
+T*
+(Laboratory: Quest Diagnostics \(Synthetic Fixture\)) Tj
+T*
+(Report Type: AMENDED REPORT) Tj
+T*
+(Accession ID: ACC-2026-08412) Tj
+T*
+(Specimen ID: SPEC-99142-A) Tj
+T*
+(Supersedes Accession: ACC-2026-08412) Tj
+T*
+(Collection Time: 2026-08-14T08:10:00Z) Tj
+T*
+(Reported At: 2026-08-17T10:00:00Z) Tj
+T*
+(Fasting Status: Confirmed \(11 hours fasting\)) Tj
+T*
+(Amendment Reason: Preliminary batch B-44 recalibration prior to final Aug 18 re-assay.) Tj
+T*
+(--------------------------------------------------------------------) Tj
+T*
+(AMENDED BIOMARKER RESULTS \(Aug 17 Interim Release\)) Tj
+T*
+(RESULT | Fasting Glucose | 100 | mg/dL | Ref: 65-99 mg/dL) Tj
+T*
+(--------------------------------------------------------------------) Tj
+T*
+(Signed: Dr. M. Alvarez, Synthetic Lab Director \(Simulated Interim Amendment\)) Tj
+T*
+ET
+endstream
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000257 00000 n 
+0000000327 00000 n 
+0000000402 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+1563
+%%EOF
