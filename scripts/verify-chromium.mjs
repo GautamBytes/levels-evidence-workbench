@@ -9,10 +9,55 @@ const projectRoot = path.resolve(__dirname, '..');
 const screenshotsDir = path.join(projectRoot, 'docs', 'screenshots');
 fs.mkdirSync(screenshotsDir, { recursive: true });
 
-const CHROME_BIN = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const DEFAULT_MAC_CHROME_BIN = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const APP_PORT = 4195;
 const CDP_PORT = 9228;
 const APP_URL = `http://127.0.0.1:${APP_PORT}`;
+
+function validateExecutable(filePath) {
+  if (!fs.existsSync(filePath)) {
+    return { ok: false, reason: 'path does not exist' };
+  }
+  const stat = fs.statSync(filePath);
+  if (!stat.isFile()) {
+    return { ok: false, reason: 'path is not a regular file' };
+  }
+  try {
+    fs.accessSync(filePath, fs.constants.X_OK);
+  } catch {
+    return { ok: false, reason: 'file is not executable' };
+  }
+  return { ok: true };
+}
+
+function resolveChromeExecutable() {
+  const override = process.env.CHROME_BIN?.trim();
+  if (override) {
+    const check = validateExecutable(override);
+    if (!check.ok) {
+      throw new Error(
+        `Invalid CHROME_BIN executable "${override}" (${check.reason}).\n` +
+          `Point CHROME_BIN to a valid Chrome or Chromium binary, for example:\n` +
+          `  CHROME_BIN="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" node scripts/verify-chromium.mjs\n` +
+          `  CHROME_BIN="/usr/bin/chromium" node scripts/verify-chromium.mjs`
+      );
+    }
+    return { executablePath: override, source: 'CHROME_BIN' };
+  }
+
+  const fallbackCheck = validateExecutable(DEFAULT_MAC_CHROME_BIN);
+  if (fallbackCheck.ok) {
+    return { executablePath: DEFAULT_MAC_CHROME_BIN, source: 'macOS default fallback' };
+  }
+
+  throw new Error(
+    `No usable Chrome or Chromium binary found.\n` +
+      `- Checked default macOS fallback: ${DEFAULT_MAC_CHROME_BIN} (${fallbackCheck.reason})\n` +
+      `- Set CHROME_BIN to your Chrome/Chromium executable and rerun:\n` +
+      `    CHROME_BIN="/path/to/chrome-or-chromium" node scripts/verify-chromium.mjs\n` +
+      `- Or install Playwright Chromium once and pass its binary path via CHROME_BIN.`
+  );
+}
 
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
@@ -201,6 +246,9 @@ async function runLayoutAudit(cdp, screenName) {
 }
 
 async function main() {
+  const chrome = resolveChromeExecutable();
+  console.log(`Using Chromium executable (${chrome.source}): ${chrome.executablePath}`);
+
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'levels-chromium-e2e-'));
   const dbPath = path.join(tmpDir, 'chromium-verify.sqlite');
   const chromeUserDir = path.join(tmpDir, 'chrome-profile');
@@ -222,7 +270,7 @@ async function main() {
   );
 
   const chromeProc = spawn(
-    CHROME_BIN,
+    chrome.executablePath,
     [
       '--headless=new',
       `--remote-debugging-port=${CDP_PORT}`,

@@ -71,7 +71,9 @@ npm run build
 npm run verify:mcp
 
 # 6. Headless Chromium end-to-end rehearsal (including 2-tab concurrent edit) + 1440/768/390px audit + screenshots
+# Uses macOS Google Chrome by default, or pass CHROME_BIN for another Chrome/Chromium installation:
 node scripts/verify-chromium.mjs
+CHROME_BIN="/path/to/chrome-or-chromium" node scripts/verify-chromium.mjs
 ```
 
 ## Local Screenshots
