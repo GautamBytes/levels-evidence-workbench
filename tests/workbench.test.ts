@@ -708,3 +708,13 @@ describe('3. AI Log Change Review — Stale Block, Idempotent Apply & Atomic Nut
     expect(forced.snapshot.experiment.pairs.find((p) => p.pairId === 'pair_3')?.treatment.peakDeltaMgDl).toBe(31);
   });
 });
+
+describe('Meal edits validate before creating a new revision', () => {
+  it.each([{calories:-10},{carbsG:-1},{proteinG:Infinity},{title:'  '},{loggedAtIso:'not a time'}])(
+    'rejects %j without invalidating a pending review', patch => {
+      const before = store.getSnapshot().aiReview.mealLogs;
+      expect(() => store.updateMealLog('meal_aug21_a',patch)).toThrow();
+      expect(store.getSnapshot().aiReview.mealLogs).toEqual(before);
+    }
+  );
+});

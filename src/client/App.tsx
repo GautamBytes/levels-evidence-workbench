@@ -17,6 +17,7 @@ function readInitialTab(): TabKey {
 }
 
 export const App: React.FC = () => {
+  const [generation, setGeneration] = useState(0);
   const [activeTab, setActiveTab] = useState<TabKey>(readInitialTab);
   const [snapshot, setSnapshot] = useState<WorkbenchSnapshot | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -49,6 +50,7 @@ export const App: React.FC = () => {
 
   const handleSelectTab = (tab: TabKey) => {
     setActiveTab(tab);
+    window.scrollTo(0, 0);
     const url = new URL(window.location.href);
     url.searchParams.set('tab', tab);
     window.history.replaceState({}, '', url.toString());
@@ -76,6 +78,8 @@ export const App: React.FC = () => {
     try {
       const fresh = await api.resetDemo();
       setSnapshot(fresh);
+      setGeneration((v) => v + 1);
+      handleSelectTab('experiment');
       setGlobalError(null);
     } catch (err) {
       setGlobalError(err instanceof Error ? err.message : 'Reset failed.');
@@ -130,9 +134,9 @@ export const App: React.FC = () => {
       setSnapshot(res.snapshot);
       const roleNote =
         res.document.role === 'DUPLICATE_EQUIVALENT'
-          ? 'Matched accession with equivalent units — collapsed into 1 trend point.'
+          ? 'Same draw in different units. The trend still counts it once.'
           : res.document.role === 'AMENDMENT'
-            ? 'Authoritative newer amendment recorded — prior version preserved and Clinician Summary marked Needs re-review.'
+            ? 'Updated report saved. Review the earlier summary before publishing.'
             : res.document.role === 'SUPERSEDED_LATE_REPORT'
               ? 'Late-arriving older report preserved with full provenance — newer active value kept unchanged on trend and clinician citations.'
               : res.document.role === 'AMBIGUOUS'
@@ -145,7 +149,7 @@ export const App: React.FC = () => {
           res.document.role === 'SUPERSEDED_LATE_REPORT'
             ? 'warn'
             : 'ok',
-        text: `Ingested ${res.document.filename}: ${roleNote}`,
+        text: roleNote,
       });
     } catch (err) {
       setLabFeedback({
@@ -186,7 +190,7 @@ export const App: React.FC = () => {
 
   const handleResolveAmbiguous = async (
     id: string,
-    resolution: 'SEPARATE_DRAW' | 'DUPLICATE' | 'PROMOTE_AMENDMENT' | 'EXCLUDE'
+    resolution: 'SEPARATE_DRAW' | 'DUPLICATE' | 'PROMOTE_AMENDMENT' | 'EXCLUDE',
   ) => {
     setBusy(true);
     setLabFeedback(null);
@@ -222,9 +226,7 @@ export const App: React.FC = () => {
       setLabFeedback({
         tone: 'error',
         text:
-          err instanceof ApiError
-            ? `[HTTP ${err.status} ${err.code}] ${err.message}`
-            : 'Publish blocked.',
+          err instanceof ApiError ? `[HTTP ${err.status} ${err.code}] ${err.message}` : 'Publish blocked.',
       });
     } finally {
       setBusy(false);
@@ -260,7 +262,7 @@ export const App: React.FC = () => {
       setSnapshot(res.snapshot);
       setAiFeedback({
         tone: 'ok',
-        text: 'Independent local MCP stdio client connected to mcpStdio.js and submitted a version-pinned merge proposal.',
+        text: 'The local MCP client proposed a merge. No meal was changed.',
       });
     } catch (err) {
       setAiFeedback({
@@ -272,11 +274,7 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleApplyProposal = async (
-    proposalId: string,
-    proposalHash: string,
-    idempotencyKey: string
-  ) => {
+  const handleApplyProposal = async (proposalId: string, proposalHash: string, idempotencyKey: string) => {
     setBusy(true);
     setAiFeedback(null);
     try {
@@ -294,9 +292,7 @@ export const App: React.FC = () => {
       setAiFeedback({
         tone: 'error',
         text:
-          err instanceof ApiError
-            ? `[HTTP ${err.status} ${err.code}] ${err.message}`
-            : 'Approval rejected.',
+          err instanceof ApiError ? `[HTTP ${err.status} ${err.code}] ${err.message}` : 'Approval rejected.',
       });
     } finally {
       setBusy(false);
@@ -311,7 +307,7 @@ export const App: React.FC = () => {
       setSnapshot(res.snapshot);
       setAiFeedback({
         tone: 'ok',
-        text: `Refreshed preview against latest meal versions (new hash ${res.proposal.proposalHash}). Ready for member approval.`,
+        text: 'Preview refreshed. Review the current values before approving.',
       });
     } catch (err) {
       setAiFeedback({
@@ -329,7 +325,7 @@ export const App: React.FC = () => {
       resolution?: 'keep_merged' | 'force_restore_pre_merge';
       conflictHash?: string | null;
       expectedVersions?: Record<string, number> | null;
-    }
+    },
   ) => {
     setBusy(true);
     setAiFeedback(null);
@@ -362,7 +358,7 @@ export const App: React.FC = () => {
       calories?: number;
       carbsG?: number;
       notes?: string;
-    }
+    },
   ) => {
     setBusy(true);
     setAiFeedback(null);
@@ -383,135 +379,47 @@ export const App: React.FC = () => {
     }
   };
 
-  const activePendingProposals =
-    snapshot?.aiReview.proposals.filter((p) => p.status === 'PENDING_REVIEW').length ?? 0;
-  const staleClinicianAlert = snapshot?.labs.clinicianSummary.status === 'NEEDS_RE_REVIEW';
-
   return (
     <div className="app-shell">
-      <div className="prototype-bar">
-        <div className="prototype-bar-inner">
-          <span>
-            <strong>Independent Levels-inspired prototype</strong> · Synthetic member data ·
-            Descriptive results &amp; simulated clinician review only
-          </span>
-          <span className="prototype-bar-meta">
-            Local SQLite WAL · Real local MCP stdio server · No external API calls
-          </span>
-        </div>
-      </div>
-
-      <header className="topbar">
-        <div className="topbar-inner">
-          <div className="topbar-row">
-            <div className="brand">
-              <div className="brand-mark" aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                  <path
-                    d="M2 11.5L5.5 8L8.5 10.5L14 4.5"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </div>
-              <div>
-                <p className="brand-title">Levels Evidence Workbench</p>
-                <p className="brand-sub">
-                  Experiments · Document Center Reconciliation · Connected AI Review
-                </p>
-              </div>
-            </div>
-
-            <div className="topbar-actions">
-              <div className="member-chip">
-                <strong>Elena Park</strong>
-                <span>·</span>
-                <span className="tabular">Synthetic · Aug 14–23, 2026</span>
-              </div>
+      <header className="level-head">
+        <div>
+          <h1>
+            <svg width="22" height="24" viewBox="0 0 22 24" fill="currentColor" aria-hidden="true">
+              <rect x="1" y="2" width="5" height="20" rx="1" />
+              <rect x="9" y="13" width="5" height="9" rx="1" />
+              <rect x="17" y="8" width="4" height="14" rx="1" />
+            </svg>
+            LEVELS
+          </h1>
+          <nav role="tablist" aria-label="Evidence workbench" onKeyDown={handleTabKeyDown}>
+            {TAB_ORDER.map((tab, i) => (
               <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                disabled={busy}
-                onClick={handleResetDemo}
+                key={tab}
+                role="tab"
+                aria-selected={activeTab === tab}
+                tabIndex={activeTab === tab ? 0 : -1}
+                aria-controls={'panel-' + tab}
+                id={'tab-' + tab}
+                onClick={() => handleSelectTab(tab)}
               >
-                Reset Demo
+                {['Experiment', 'Lab reports', 'Log changes'][i]}
               </button>
-            </div>
-          </div>
-
-          <nav
-            className="tab-nav"
-            role="tablist"
-            aria-label="Workbench workflows"
-            onKeyDown={handleTabKeyDown}
-          >
-            <button
-              id="tab-experiment"
-              role="tab"
-              type="button"
-              className="tab-btn"
-              aria-selected={activeTab === 'experiment'}
-              aria-controls="panel-experiment"
-              onClick={() => handleSelectTab('experiment')}
-            >
-              <span>1. Personal Experiment Review</span>
-              {snapshot && (
-                <span
-                  className={`tab-count ${
-                    snapshot.experiment.status === 'INCONCLUSIVE' ? 'alert' : ''
-                  }`}
-                >
-                  {snapshot.experiment.status === 'OBSERVED_DIFFERENCE'
-                    ? `${snapshot.experiment.validPairCount}/3 valid`
-                    : snapshot.experiment.status === 'PENDING_BACKFILL'
-                      ? 'Pending'
-                      : 'Inconclusive'}
-                </span>
-              )}
-            </button>
-
-            <button
-              id="tab-labs"
-              role="tab"
-              type="button"
-              className="tab-btn"
-              aria-selected={activeTab === 'labs'}
-              aria-controls="panel-labs"
-              onClick={() => handleSelectTab('labs')}
-            >
-              <span>2. Lab Result Reconciliation</span>
-              {snapshot && (
-                <span className={`tab-count ${staleClinicianAlert ? 'alert' : ''}`}>
-                  {staleClinicianAlert
-                    ? 'Needs re-review'
-                    : `${snapshot.labs.documents.length} docs`}
-                </span>
-              )}
-            </button>
-
-            <button
-              id="tab-ai"
-              role="tab"
-              type="button"
-              className="tab-btn"
-              aria-selected={activeTab === 'ai'}
-              aria-controls="panel-ai"
-              onClick={() => handleSelectTab('ai')}
-            >
-              <span>3. AI Log Change Review</span>
-              {snapshot && (
-                <span className={`tab-count ${activePendingProposals > 0 ? 'alert' : ''}`}>
-                  {activePendingProposals > 0 ? `${activePendingProposals} pending` : 'Synced'}
-                </span>
-              )}
-            </button>
+            ))}
           </nav>
+          <div className="level-tools">
+            <span>Elena Park · Sample data</span>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={busy || loading}
+              onClick={handleResetDemo}
+            >
+              Reset demo
+            </button>
+          </div>
         </div>
       </header>
-
-      <main className="main-container">
+      <main className="main-container" key={generation}>
         {globalError && (
           <div className="inline-feedback error" role="alert">
             {globalError}
@@ -570,6 +478,9 @@ export const App: React.FC = () => {
             )}
           </>
         )}
+        <footer className="level-note">
+          Independent prototype · Synthetic readings and documents · Simulated review only
+        </footer>
       </main>
     </div>
   );

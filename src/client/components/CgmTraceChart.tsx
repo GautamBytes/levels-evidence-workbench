@@ -5,12 +5,13 @@ interface Props {
   pair: ComputedExperimentPair;
   controlLabel: string;
   treatmentLabel: string;
+  maxGap: number;
 }
 
 function buildSegments(
   points: SessionTracePoint[],
   xFor: (offset: number) => number,
-  yFor: (mgdl: number) => number
+  yFor: (mgdl: number) => number,
 ): string[] {
   const segments: string[] = [];
   let current: string[] = [];
@@ -32,11 +33,7 @@ function buildSegments(
   return segments;
 }
 
-export const CgmTraceChart: React.FC<Props> = ({
-  pair,
-  controlLabel,
-  treatmentLabel,
-}) => {
+export const CgmTraceChart: React.FC<Props> = ({ pair, controlLabel, treatmentLabel, maxGap }) => {
   const width = 760;
   const height = 298;
   const padLeft = 56;
@@ -52,10 +49,8 @@ export const CgmTraceChart: React.FC<Props> = ({
   const minY = 75;
   const maxY = 148;
 
-  const xFor = (offset: number) =>
-    padLeft + ((offset - minOffset) / (maxOffset - minOffset)) * plotW;
-  const yFor = (mgdl: number) =>
-    padTop + ((maxY - mgdl) / (maxY - minY)) * plotH;
+  const xFor = (offset: number) => padLeft + ((offset - minOffset) / (maxOffset - minOffset)) * plotW;
+  const yFor = (mgdl: number) => padTop + ((maxY - mgdl) / (maxY - minY)) * plotH;
 
   const xTicks = [-15, 0, 30, 60, 90, 120];
   const yTicks = [80, 100, 120, 140];
@@ -68,45 +63,19 @@ export const CgmTraceChart: React.FC<Props> = ({
   const highlightedGaps = [
     ...pair.treatment.gaps.map((g) => ({ ...g, arm: 'Walk' as const })),
     ...pair.control.gaps.map((g) => ({ ...g, arm: 'Seated' as const })),
-  ].filter((g) => isPendingBackfill || g.durationMin > 15);
-
-  // Find last present points for direct end-of-line series labels
-  const lastControl = [...pair.control.trace]
-    .reverse()
-    .find((p) => p.glucoseMgDl !== null);
-  const lastTreatment = [...pair.treatment.trace]
-    .reverse()
-    .find((p) => p.glucoseMgDl !== null);
+  ].filter((g) => isPendingBackfill || g.durationMin > maxGap);
 
   return (
-    <div className="panel-dark">
-      <div className="chart-header">
-        <div>
-          <h3 className="panel-title" style={{ color: '#FFFFFF' }}>
-            {pair.label} — Timestamped CGM Traces (5-min intervals)
-          </h3>
-          <p className="panel-desc" style={{ marginBottom: 0 }}>
-            Control ({pair.control.sessionDate}) vs. Walk ({pair.treatment.sessionDate}, anchor{' '}
-            <span className="mono">{pair.treatment.mealStartIso.slice(11, 16)} UTC</span>)
-          </p>
-        </div>
-
-        <div className="chart-legend" aria-label="Chart series legend">
-          <span className="legend-item" style={{ color: '#FFFFFF' }}>
-            <span className="legend-swatch solid-teal" aria-hidden="true" />
-            <span>{treatmentLabel} (solid)</span>
-          </span>
-          <span className="legend-item" style={{ color: '#D5DCDA' }}>
-            <span className="legend-swatch dashed-light" aria-hidden="true" />
-            <span>{controlLabel} (dashed)</span>
-          </span>
-          {(highlightedGaps.length > 0 || isPendingBackfill) && (
-            <span className="legend-item" style={{ color: '#F6B8B3' }}>
-              <span className="legend-swatch gap-band" aria-hidden="true" />
-              <span>{isPendingBackfill ? 'Pending Apple Health backfill' : 'Missing sensor gap (>15m)'}</span>
-            </span>
-          )}
-        </div>
+    <div className="exp-plot">
+      <div className="chart-legend">
+        <span className="legend-item">
+          <span className="legend-swatch solid-teal" />
+          {treatmentLabel}
+        </span>
+        <span className="legend-item">
+          <span className="legend-swatch dashed-light" />
+          {controlLabel}
+        </span>
       </div>
 
       <svg
@@ -132,20 +101,13 @@ export const CgmTraceChart: React.FC<Props> = ({
           const y = yFor(tick);
           return (
             <g key={tick}>
-              <line
-                x1={padLeft}
-                x2={width - padRight}
-                y1={y}
-                y2={y}
-                stroke="#2A2E2D"
-                strokeWidth="1"
-              />
+              <line x1={padLeft} x2={width - padRight} y1={y} y2={y} stroke="#2A2E2D" strokeWidth="1" />
               <text
                 x={padLeft - 10}
                 y={y + 4}
                 textAnchor="end"
                 fill="#B4BEBB"
-                fontSize="11.5"
+                fontSize="15"
                 fontFamily="Geist Mono, monospace"
               >
                 {tick}
@@ -156,14 +118,14 @@ export const CgmTraceChart: React.FC<Props> = ({
 
         {/* Y-axis unit label */}
         <text
-          x={padLeft - 10}
-          y={16}
-          textAnchor="start"
+          x={width - padRight}
+          y={22}
+          textAnchor="end"
           fill="#B4BEBB"
-          fontSize="11"
+          fontSize="15"
           fontFamily="Geist Sans, sans-serif"
         >
-          Glucose (mg/dL)
+          mg/dL
         </text>
 
         {/* Meal start line at t = 0 min */}
@@ -177,46 +139,30 @@ export const CgmTraceChart: React.FC<Props> = ({
           strokeWidth="1.2"
         />
         <text
-          x={xFor(0) + 4}
-          y={padTop + 12}
+          x={xFor(0) - 6}
+          textAnchor="end"
+          y={padTop + 14}
           fill="#B4BEBB"
-          fontSize="10.5"
+          fontSize="14"
           fontFamily="Geist Sans, sans-serif"
         >
-          Meal start (0m)
+          Lunch
         </text>
 
         {/* Missing sensor gaps / pending backfill shaded bands (start, interior, or end of window) */}
         {highlightedGaps.map((gap) => {
-          const bandStart =
-            gap.location === 'start' || gap.location === 'full_window'
-              ? gap.startOffsetMin
-              : gap.location === 'end'
-                ? gap.startOffsetMin
-                : gap.startOffsetMin - 2.5;
-          const bandEnd =
-            gap.location === 'start' || gap.location === 'end' || gap.location === 'full_window'
-              ? gap.endOffsetMin
-              : Math.min(maxOffset, gap.endOffsetMin + 2.5);
-
+          const interior = gap.location === 'interior';
+          const bandStart = gap.startOffsetMin - (interior ? 5 : 0);
+          const bandEnd = gap.endOffsetMin + (interior ? 5 : 0);
           const x1 = xFor(bandStart);
           const x2 = xFor(bandEnd);
           const bandW = Math.max(14, x2 - x1);
-          const startLbl = gap.startOffsetMin === 0 ? '0m' : `+${gap.startOffsetMin}m`;
-          const endLbl = `+${gap.endOffsetMin}m`;
-          const labelText = isPendingBackfill
-            ? `Pending Apple Health backfill (${startLbl}..${endLbl} · ${gap.durationMin}m)`
-            : gap.location === 'start'
-              ? `Start gap (${startLbl}..${endLbl} · ${gap.durationMin}m)`
-              : gap.location === 'end'
-                ? `End gap (${startLbl}..${endLbl} · ${gap.durationMin}m)`
-                : `Sensor gap (${startLbl}..${endLbl} · ${gap.durationMin}m)`;
-
+          const labelText = isPendingBackfill ? 'Waiting for readings' : gap.durationMin + ' min gap';
           // Clamp label anchor inside SVG horizontal plot bounds so boundary labels never clip
           const centerX = x1 + bandW / 2;
           const nearLeft = centerX < padLeft + 95;
-          const nearRight = centerX > width - padRight - 105;
-          const labelX = nearLeft ? x1 : nearRight ? x2 : centerX;
+          const nearRight = centerX > width - padRight - 130;
+          const labelX = nearLeft ? x1 : nearRight ? x2 - 68 : centerX;
           const textAnchor = nearLeft ? 'start' : nearRight ? 'end' : 'middle';
 
           return (
@@ -233,10 +179,10 @@ export const CgmTraceChart: React.FC<Props> = ({
               />
               <text
                 x={labelX}
-                y={padTop - 8}
+                y={padTop - 12}
                 textAnchor={textAnchor}
                 fill="#FAD2CE"
-                fontSize="11"
+                fontSize="15"
                 fontWeight="600"
                 fontFamily="Geist Sans, sans-serif"
               >
@@ -264,7 +210,7 @@ export const CgmTraceChart: React.FC<Props> = ({
                 y={height - padBottom + 20}
                 textAnchor="middle"
                 fill="#B4BEBB"
-                fontSize="11.5"
+                fontSize="15"
                 fontFamily="Geist Mono, monospace"
               >
                 {tick > 0 ? `+${tick}m` : `${tick}m`}
@@ -296,7 +242,7 @@ export const CgmTraceChart: React.FC<Props> = ({
               stroke="#D5DCDA"
               strokeWidth="1.5"
             />
-          ) : null
+          ) : null,
         )}
 
         {/* Treatment trace (Walk) — solid bright teal line + filled markers (broken cleanly across gaps) */}
@@ -306,7 +252,7 @@ export const CgmTraceChart: React.FC<Props> = ({
             d={d}
             fill="none"
             stroke="#31D0B4"
-            strokeWidth="2.6"
+            strokeWidth="3.2"
             strokeLinejoin="round"
           />
         ))}
@@ -319,92 +265,32 @@ export const CgmTraceChart: React.FC<Props> = ({
               r="3.1"
               fill="#31D0B4"
             />
-          ) : null
-        )}
-
-        {/* Direct peak annotations */}
-        {pair.control.peakMgDl !== null && (
-          <text
-            x={xFor(40)}
-            y={Math.max(padTop + 26, yFor(pair.control.peakMgDl) - 8)}
-            textAnchor="middle"
-            fill="#E4ECEA"
-            fontSize="11"
-            fontFamily="Geist Mono, monospace"
-          >
-            Seated peak {pair.control.peakMgDl} (+{pair.control.peakDeltaMgDl})
-          </text>
-        )}
-
-        {lastControl && lastControl.glucoseMgDl !== null && (
-          <text
-            x={xFor(lastControl.offsetMin) - 4}
-            y={yFor(lastControl.glucoseMgDl) - 8}
-            textAnchor="end"
-            fill="#D5DCDA"
-            fontSize="10.5"
-            fontWeight="600"
-          >
-            Seated
-          </text>
-        )}
-
-        {lastTreatment && lastTreatment.glucoseMgDl !== null && (
-          <text
-            x={xFor(lastTreatment.offsetMin) - 4}
-            y={yFor(lastTreatment.glucoseMgDl) + 15}
-            textAnchor="end"
-            fill="#31D0B4"
-            fontSize="10.5"
-            fontWeight="600"
-          >
-            Walk
-          </text>
+          ) : null,
         )}
       </svg>
-
-      {/* Trace footer stats */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-          gap: '12px',
-          marginTop: '14px',
-          paddingTop: '14px',
-          borderTop: '1px solid #2A2E2D',
-          fontSize: '12.5px',
-        }}
-      >
-        <div>
-          <div style={{ color: '#B4BEBB' }}>Seated arm ({pair.control.sessionDate})</div>
-          <div className="mono" style={{ color: '#FFFFFF', marginTop: '2px' }}>
-            Base {pair.control.baselineMgDl ?? '—'} → Peak {pair.control.peakMgDl ?? '—'} (
-            {pair.control.peakDeltaMgDl !== null ? `+${pair.control.peakDeltaMgDl}` : '—'} mg/dL)
+      <div className="exp-foot">
+        {[pair.control, pair.treatment].map((session, i) => (
+          <div key={session.sessionId}>
+            <b>
+              {i === 0 ? 'Seated' : 'Walk'} · {session.sessionDate}
+            </b>
+            <span>
+              {session.sampleCountInWindow}/{session.expectedSamplesInWindow} readings ·{' '}
+              {session.maxGapMinutes}m max gap
+            </span>
           </div>
-          <div style={{ color: '#B4BEBB', fontSize: '11.5px' }}>
-            Coverage {pair.control.sampleCountInWindow}/{pair.control.expectedSamplesInWindow} pts ·
-            Max gap {pair.control.maxGapMinutes}m
-          </div>
-        </div>
-        <div>
-          <div style={{ color: '#B4BEBB' }}>Walk arm ({pair.treatment.sessionDate})</div>
-          <div className="mono" style={{ color: '#31D0B4', marginTop: '2px' }}>
-            Base {pair.treatment.baselineMgDl ?? '—'} → Peak {pair.treatment.peakMgDl ?? '—'} (
-            {pair.treatment.peakDeltaMgDl !== null ? `+${pair.treatment.peakDeltaMgDl}` : '—'} mg/dL)
-          </div>
-          <div style={{ color: '#B4BEBB', fontSize: '11.5px' }}>
-            Coverage {pair.treatment.sampleCountInWindow}/{pair.treatment.expectedSamplesInWindow}{' '}
-            pts · Max gap {pair.treatment.maxGapMinutes}m · Meal:{' '}
-            {pair.treatment.linkedMealCarbsG !== null
-              ? `${pair.treatment.linkedMealCarbsG}g carbs (${pair.treatment.mealMatchStatus})`
-              : 'Unlinked'}
-          </div>
-        </div>
-        <div>
-          <div style={{ color: '#B4BEBB' }}>Eligibility determination</div>
-          <div style={{ color: '#FFFFFF', marginTop: '2px' }}>{pair.reason}</div>
-        </div>
+        ))}
       </div>
+      <details>
+        <summary>Trace details · {pair.treatment.mealStartIso.slice(11, 16)} UTC meal</summary>
+        {[pair.control, pair.treatment].map((s, i) => (
+          <p key={s.sessionId}>
+            {i === 0 ? 'Seated' : 'Walk'} · Baseline {s.baselineMgDl ?? '—'} → peak {s.peakMgDl ?? '—'} mg/dL
+            · iAUC {s.iauc2hMgDlMin ?? '—'} mg·min/dL · {s.linkedMealCarbsG ?? '—'}g carbs ·{' '}
+            {s.mealMatchReason}
+          </p>
+        ))}
+      </details>
     </div>
   );
 };

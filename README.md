@@ -7,7 +7,7 @@
 Three connected workflows built around one synthetic member’s data in React, TypeScript, Node.js (`v22+`), and built-in SQLite WAL (`node:sqlite`):
 
 1. **Personal Experiment Review (Lead Demo)** — Pre-registered lunch-and-walk experiment protocol defined before showing results (`0–120 min` window, `2h Peak Delta` & `2h iAUC`, inspectable pair eligibility rules). Evaluates missing-data gaps at the **start boundary, between readings, and at the end boundary** of the comparison window (`≤15 min` ceiling) and enforces the **same-meal comparability rule** using structured `mealTemplateId` plus aggregated active split-meal composition (`50g ± 10g carbs`, `630 ± 120 kcal`):
-   - **Mid-window & boundary sensor gaps:** Pair 2’s walk session appears to be a `-31 mg/dL` winner, but has a `40-minute` mid-window gap (`+30m..+60m`). A start-of-window dropout whose first in-window reading arrives at `+25 min` (25-minute start-boundary gap, even with `20/25` samples present) is likewise excluded with its measured gap rendered on the chart and in the exclusion reason, withholding the verdict as **`Inconclusive`**.
+   - **Mid-window & boundary sensor gaps:** Pair 2’s walk session appears to be a `-31 mg/dL` winner, but has a `40-minute` mid-window gap between the +25 and +65 minute readings. A start-of-window dropout whose first in-window reading arrives at `+25 min` (25-minute start-boundary gap, even with `20/25` samples present) is likewise excluded with its measured gap rendered on the chart and in the exclusion reason, withholding the verdict as **`Inconclusive`**.
    - **Same-meal comparability:** Matched split entries (`34g + 16g = 50g carbs`), post-merge logs, and label-only renames on a matched meal remain eligible, while off-protocol meals (e.g., `"Synthetic pizza and soda"`, `135g` carbs), material composition deltas, or unclassified records exclude the pair (`Excluded (meal)`) and recalculate the outcome.
    - **Route-specific Apple Health delay:** Simulating a repeat Pair 4 arriving through `Dexcom G6 via Apple Health` (~3-hour delay specific to that simulated route) marks the experiment **`Pending backfill`** until delayed readings arrive. Once delivery completes, the engine evaluates the readings that actually arrived and computes the observed paired difference, median, spread, sample count, and supporting sessions.
 2. **Lab Result Reconciliation (Document Center → Simulated Clinician Review)** — Parses 6 real local synthetic PDFs stored in [`fixtures/pdfs/`](fixtures/pdfs/):
@@ -50,7 +50,7 @@ Point the server or MCP stdio client at any disposable SQLite WAL file via `LEVE
 LEVELS_WORKBENCH_DB=/tmp/levels-demo.sqlite npm start
 ```
 
-Click **Reset Demo** in the top bar (or `POST /api/reset`) at any time to restore the exact initial baseline across all three screens.
+Click **Reset demo** in the top bar (or `POST /api/reset`) at any time to restore the exact initial baseline across all three screens.
 
 ## Verification Commands
 
@@ -58,7 +58,7 @@ Click **Reset Demo** in the top bar (or `POST /api/reset`) at any time to restor
 # 1. Static typecheck (client + server)
 npm run typecheck
 
-# 2. Regression test suite (12 tests covering all signature failures, boundary gaps, same-meal rules, amendment chronology, atomic/stale Undo, PDF parsing & 18 evals)
+# 2. Regression test suite (17 tests covering all signature failures, boundary gaps, same-meal rules, amendment chronology, atomic/stale Undo, PDF parsing & 18 evals)
 npm test
 
 # 3. Standalone labeled lab reconciliation eval suite (18 cases across 5 categories)

@@ -1,0 +1,213 @@
+.log-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.log-review .lr-head,
+.log-review .lr-line,
+.log-review .lr-live {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.lr-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr);
+  gap: 16px;
+}
+.lr-grid h2 {
+  font-size: 19px;
+  font-weight: 550;
+  letter-spacing: -0.5px;
+  margin: 0;
+}
+.lr-entries,
+.lr-impact {
+  border: 1px solid var(--border-subtle);
+  padding: 20px 24px;
+  border-radius: 17px;
+}
+.lr-impact {
+  background: var(--dark-surface);
+  color: white;
+  border-color: var(--dark-surface);
+}
+.lr-impact button {
+  cursor: pointer;
+  color: var(--chart-teal);
+  border: 0;
+  background: none;
+  padding: 5px;
+}
+.lr-impact .lr-line:not(:first-child) {
+  border-top: 1px solid #ffffff25;
+  padding: 9px 0;
+  font-size: 14px;
+}
+.lr-impact .lr-line span,
+.lr-impact small {
+  color: #c4cecb;
+  font-size: 14px;
+}
+.lr-number {
+  padding: 20px 0;
+}
+.lr-number strong {
+  display: block;
+  font-size: 40px;
+  letter-spacing: -1.7px;
+  line-height: 1.22;
+  font-weight: 500;
+}
+.lr-number em,
+.lr-number i,
+.lr-number sub {
+  font-style: normal;
+  color: var(--chart-teal);
+}
+.lr-number i {
+  color: #91a6a0;
+  font-weight: 400;
+  font-size: 29px;
+}
+.lr-number sub {
+  font-size: 15px;
+  vertical-align: baseline;
+  letter-spacing: 0;
+}
+.lr-fields {
+  margin-top: 13px;
+  font-size: 14px;
+}
+.lr-fields > div {
+  display: grid;
+  grid-template-columns: 80px 1fr 80px 58px;
+  align-items: center;
+  gap: 7px;
+  border-top: 1px solid var(--border-subtle);
+  padding: 13px 7px;
+}
+.lr-fields .lr-caption {
+  border: 0;
+  color: var(--ink-secondary);
+  font-size: 12px;
+  padding: 7px;
+}
+.lr-fields .lr-merged {
+  color: var(--status-ok-ink);
+  border-radius: 9px;
+  border: none;
+  background: var(--accent-mint);
+  font-weight: 600;
+}
+.lr-note {
+  font-size: 14px;
+  margin: 14px 0;
+  color: var(--ink-secondary);
+}
+.lr-current {
+  display: grid;
+  gap: 3px;
+  font-size: 13px;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 12px;
+}
+.lr-current span {
+  color: var(--ink-secondary);
+}
+.lr-alert {
+  background: var(--status-block-bg);
+  color: var(--status-block-ink);
+  font-size: 14px;
+  padding: 10px;
+  border-radius: 7px;
+  margin: 10px 0 0;
+}
+.lr-live {
+  padding: 14px 20px;
+  border-radius: 13px;
+  background: var(--bg-surface);
+  font-size: 14px;
+}
+.lr-live span {
+  display: block;
+  font-size: 14px;
+  color: var(--ink-secondary);
+  margin-top: 4px;
+}
+.log-review .inline-feedback {
+  margin: 0;
+}
+.log-review details {
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 12px 18px;
+  min-width: 0;
+}
+.log-review summary {
+  font-size: 14px;
+  cursor: pointer;
+  font-weight: 500;
+}
+.log-review details[open] summary,
+.log-review details a {
+  margin-bottom: 14px;
+}
+.log-review pre {
+  white-space: pre-wrap;
+}
+.log-review b {
+  font-weight: 550;
+}
+@media (max-width: 940px) {
+  .lr-grid,
+  .log-review .grid-equal {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lr-entries,
+  .lr-impact,
+  .lr-live {
+    padding: 15px;
+  }
+  .lr-fields > div {
+    grid-template-columns: 1fr 1fr;
+    padding: 12px;
+    font-size: 13px;
+  }
+  .lr-fields .lr-caption {
+    display: none;
+  }
+  .lr-fields > div b {
+    grid-row: 1;
+    grid-column: 1/-1;
+  }
+  .lr-fields > div span:first-child {
+    grid-column: 1/-1;
+  }
+  .lr-number strong {
+    font-size: 33px;
+  }
+  .log-review .btn {
+    white-space: normal;
+  }
+  .log-review .panel {
+    min-width: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lr-alert,
+  .log-review .inline-feedback,
+  .lr-merged {
+    animation: lr-in 0.23s ease-out;
+  }
+  @keyframes lr-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+}

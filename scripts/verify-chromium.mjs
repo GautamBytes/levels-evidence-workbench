@@ -296,17 +296,25 @@ async function main() {
     // =========================================================================
     // WORKFLOW 1: PERSONAL EXPERIMENT REVIEW (Mid-gap, +25m Start-gap, Backfill & Recovery)
     // =========================================================================
-    await tab1.waitForText('Inconclusive — 2 of 3 valid pairs');
-    await tab1.waitForText('Sensor gap (+30m..+60m · 40m)');
+    await tab1.waitForText('2 of 3 valid pairs');
+    await tab1.waitForText('Inconclusive');
+    await tab1.waitForText('40-minute gap');
+    await tab1.waitForText('-31 mg/dL');
+    if (!(await tab1.eval(`document.querySelector('.exp-plot svg').textContent.includes('40 min gap')`))) {
+      throw new Error('Missing 40-minute gap on the chart');
+    }
     await tab1.screenshotFullPage(
       path.join(screenshotsDir, '1-experiment-review-sensor-gap.png')
     );
 
     // Verify REGRESSION FIX 1: +25m start-of-window boundary gap!
-    await tab1.clickButtonByText('3. Simulate +25m Start-Boundary Gap (Pair 4)');
-    await tab1.waitForText('Start gap (0m..+25m · 25m)');
-    await tab1.waitForText('25 min start-of-window gap');
-    await tab1.waitForText('Inconclusive — 2 of 3 valid pairs');
+    await tab1.clickButtonByText('Simulate start gap');
+    await tab1.waitForText('25-minute gap');
+    await tab1.waitForText('Pair 4 · Excluded');
+    if (!(await tab1.eval(`document.querySelector('.exp-plot svg').textContent.includes('25 min gap')`))) {
+      throw new Error('Missing 25-minute start gap on the chart');
+    }
+    await tab1.waitForText('2 of 3 valid pairs');
     await tab1.screenshotFullPage(
       path.join(screenshotsDir, '1c-experiment-start-boundary-gap.png')
     );
@@ -320,16 +328,16 @@ async function main() {
     await tab1.setViewport(1440, 900);
 
     // Delayed Apple Health backfill -> Pending backfill
-    await tab1.clickButtonByText('1. Simulate Repeat via Dexcom G6');
-    await tab1.waitForText('Pending backfill — waiting on delayed Apple Health readings');
+    await tab1.clickButtonByText('Simulate delay');
+    await tab1.waitForText('Waiting for Apple Health');
     await tab1.screenshotFullPage(
       path.join(screenshotsDir, '1b-experiment-pending-backfill.png')
     );
 
     // Deliver backfill -> Valid 3/3 result
-    await tab1.clickButtonByText('2. Deliver Delayed Apple Health Backfill');
-    await tab1.waitForText('Observed paired difference: -16 mg/dL');
-    await tab1.waitForText('3 / 3');
+    await tab1.clickButtonByText('Deliver readings');
+    await tab1.waitForText('-16 mg/dL');
+    await tab1.waitForText('3 included');
 
     // Keyboard ArrowRight navigation & focus transfer to Screen 2
     await tab1.eval(`(() => {
@@ -348,64 +356,69 @@ async function main() {
     // =========================================================================
     // WORKFLOW 2: LAB RESULT RECONCILIATION (Duplicates, Newer Amendment, Late Older Amendment & Undated Conflict)
     // =========================================================================
-    await tab1.waitForText('Lab Result Reconciliation');
-    await tab1.waitForText('Glucose (3 pts)');
+    await tab1.waitForText('Lab result history');
+    await tab1.waitForText('3 draws');
+    await tab1.clickButtonByText('Add portal copy');
+    await tab1.waitForText('Two reports, one draw');
+    await tab1.waitForText('Fasting unknown');
+    await tab1.waitForText('5.22 mmol/L');
+    await tab1.waitForText('3 draws');
 
-    // Upload PDF 2 (mmol/L duplicate, Unknown fasting) -> stays 3 pts
-    await tab1.clickButtonByText('Ingest PDF 2: Equivalent Portal Copy');
-    await tab1.waitForText('collapsed into 1 trend point');
-    await tab1.waitForText('Glucose (3 pts)');
-
-    // Upload PDF 3 (Aug 18 amendment: 94 -> 106 mg/dL) -> Needs re-review
-    await tab1.clickButtonByText('Ingest PDF 3: Authoritative Amended Report');
-    await tab1.waitForText('Needs re-review (publish blocked)');
+    await tab1.clickButtonByText('Add amendment');
+    await tab1.waitForText('Review required');
     await tab1.waitForText('106 mg/dL');
-
-    // Attempt stale publish -> Blocked 409
-    await tab1.clickButtonByText('Attempt Publish While Stale (Blocks 409)');
+    await tab1.clickButtonByText('Test stale publish');
+    await tab1.waitForText('Publish blocked');
+    await tab1.waitForText('1 blocked attempt');
+    await tab1.eval("document.querySelector('.lr-citations').open = true");
     await tab1.waitForText('HTTP 409 STALE_CLINICIAN_SUMMARY');
-    await tab1.waitForText('Blocked stale publishes: 1');
 
-    // Verify REGRESSION FIX 2A: Upload late OLDER Aug 17 amendment (100 mg/dL) -> MUST keep 106 mg/dL active!
+    await tab1.eval("document.querySelector('.lr-fixtures').open = true");
     await tab1.clickButtonByText('Ingest PDF 5: Late Older Amendment (Aug 17, 100 mg/dL)');
     await tab1.waitForText('Late-arriving older report preserved with full provenance');
-    await tab1.waitForText('106 mg/dL (amended)');
+    await tab1.eval("document.querySelector('.lr-history').open = true");
     await tab1.waitForText('100 mg/dL');
-
-    // Verify REGRESSION FIX 2B: Upload undated conflicting amendment (PDF 6, 103 mg/dL) -> routed to Needs review!
+    const checkCurrent = async () => {
+      const current = await tab1.eval("document.querySelector('.lr-compare .lr-line:nth-child(2) strong')?.innerText");
+      if (current !== '106 mg/dL') throw new Error('Amendment chronology changed the active value to ' + current);
+    };
+    await checkCurrent();
     await tab1.clickButtonByText('Ingest PDF 6: Undated Conflicting Amendment (Needs Review)');
     await tab1.waitForText('Needs Review — Ambiguous Lab & Amendment Queue (1 pending)');
-    await tab1.waitForText('106 mg/dL (amended)');
-
+    await checkCurrent();
+    await tab1.eval("document.querySelectorAll('.lr-fold').forEach(el => el.open = false)");
     await tab1.screenshotFullPage(
       path.join(screenshotsDir, '2-lab-reconciliation-stale-review.png')
     );
-
-    // Responsive audit Screen 2 with late-older + needs-review amendment UI at 1440 / 768 / 390px!
     auditReport.push(...(await runLayoutAudit(tab1, 'Screen 2: Lab Amendment Chronology & Review')));
 
-    // Recovery: Re-review & Publish simulated summary citing 106 mg/dL
-    await tab1.clickButtonByText('Review Updated Source & Refresh Citations');
-    await tab1.waitForText('Citations refreshed against the amended report');
-    await tab1.clickButtonByText('Publish Clinician Summary (Simulated)');
-    await tab1.waitForText('Published (Simulated)');
+    await tab1.clickButtonByText('Refresh citations');
+    await tab1.waitForText('0 outdated citations');
+    await tab1.clickButtonByText('Simulate publish');
+    await tab1.waitForText('Published locally');
+    await checkCurrent();
 
     // =========================================================================
     // WORKFLOW 3: AI LOG CHANGE REVIEW (2-Tab Stale Block, Note-Only Atomic Undo, & Conflicting Nutrition Undo)
     // =========================================================================
-    await tab1.clickButtonByText('Reset Demo');
+    await tab1.clickButtonByText('Reset demo');
     await sleep(500);
-    await tab1.clickButtonByText('3. AI Log Change Review');
-    await tab1.waitForText('AI Log Change Review');
+    await tab1.clickButtonByText('Log changes');
+    await tab1.waitForText('Review a lunch merge');
     await tab1.waitForText('5,760 kcal');
 
     // Run independent local MCP stdio client
-    await tab1.clickButtonByText('Run Independent Local MCP Client (stdio)');
+    await tab1.clickButtonByText('Propose via MCP');
+    await tab1.waitForText('The local MCP client proposed a merge');
+    await tab1.eval("document.querySelector('.log-review details').open = true");
     await tab1.waitForText('independent-local-mcp-client (stdio)');
+    await tab1.eval("document.querySelector('.log-review details').open = false");
 
     // Second browser tab concurrent edit -> stale approval blocked 409
     const { cdp: tab2 } = await openNewTab(`${APP_URL}/?tab=ai`);
     await tab2.setViewport(1280, 900);
+    await tab2.waitForText('Review a lunch merge');
+    await tab2.eval("document.getElementById('meal-title-input').closest('details').open = true");
     await tab2.waitForText('Member Meal Editor (meal_aug21_a)');
     await tab2.eval(`(() => {
       const carbs = document.getElementById('meal-carbs-input');
@@ -419,30 +432,31 @@ async function main() {
       setVal(notes, 'Second-tab edit: added roasted pumpkin seeds');
     })()`);
     await sleep(200);
-    await tab2.clickButtonByText('Save Manual Edit (Bumps Version)');
+    await tab2.clickButtonByText('Save changes');
     await tab2.waitForText('Saved manual edit to meal_aug21_a (now v2)');
     tab2.close();
 
     // Back in Tab 1 -> Apply stale preview -> 409 STALE_RECORD_VERSION
-    await tab1.clickButtonByText('Approve & Apply Merge');
+    await tab1.clickButtonByText('Approve merge');
     await tab1.waitForText('HTTP 409 STALE_RECORD_VERSION');
-    await tab1.waitForText('Stale — Approval Blocked');
+    await tab1.waitForText('Outdated preview');
     await tab1.screenshotFullPage(
       path.join(screenshotsDir, '3-ai-log-change-review-stale-conflict.png')
     );
 
     // Refresh -> Apply once -> Verify Pair 3 (+28 mg/dL) & Weekly Calories (5,760 kcal) & Idempotent Retry
-    await tab1.clickButtonByText('Refresh Preview from Current Records');
-    await tab1.waitForText('Refreshed preview against latest meal versions');
-    await tab1.clickButtonByText('Approve & Apply Merge');
+    await tab1.clickButtonByText('Refresh preview');
+    await tab1.waitForText('Preview refreshed. Review the current values');
+    await tab1.clickButtonByText('Approve merge');
     await tab1.waitForText('Merge applied once. Experiment Pair 3 and Weekly Summary recalculated');
     await tab1.waitForText('+28 mg/dL');
-    await tab1.waitForText('10 · 5,760 kcal');
+    await tab1.waitForText('10 meals · 5,760 kcal');
 
-    await tab1.clickButtonByText('Test Idempotent Retry');
+    await tab1.clickButtonByText('Retry apply');
     await tab1.waitForText('Idempotent retry confirmed');
 
     // Verify REGRESSION FIX 3A: Note-only edit after merge -> Atomic Undo preserves note AND keeps 5,760 kcal (NEVER 5,950)!
+    await tab1.eval("document.getElementById('meal-title-input').closest('details').open = true");
     await tab1.eval(`(() => {
       const notes = document.getElementById('meal-notes-input');
       const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
@@ -450,21 +464,23 @@ async function main() {
       notes.dispatchEvent(new Event('input', { bubbles: true }));
     })()`);
     await sleep(150);
-    await tab1.clickButtonByText('Save Manual Edit (Bumps Version)');
+    await tab1.clickButtonByText('Save changes');
     await tab1.waitForText('Saved manual edit to meal_aug21_a (now v4)');
 
-    await tab1.clickButtonByText('Undo Applied Merge');
-    await tab1.waitForText('Atomic Undo Completed — Later Manual Note Preserved');
-    await tab1.waitForText('11 · 5,760 kcal');
+    await tab1.eval("document.getElementById('meal-title-input').closest('details').open = false");
+    await tab1.clickButtonByText('Undo merge');
+    await tab1.waitForText('Restored both entries and kept the later edit.');
+    await tab1.waitForText('11 meals · 5,760 kcal');
     await tab1.waitForText('+31 mg/dL');
     await tab1.waitForText('Note-only edit: ate outdoors, felt great');
 
     // Verify REGRESSION FIX 3B: Conflicting nutrition edit after merge -> Undo blocks (409), keeps split merged, shows member resolution controls!
-    await tab1.clickButtonByText('Run Independent Local MCP Client (stdio)');
-    await tab1.waitForText('Approve & Apply Merge');
-    await tab1.clickButtonByText('Approve & Apply Merge');
-    await tab1.waitForText('10 · 5,760 kcal');
+    await tab1.clickButtonByText('Propose via MCP');
+    await tab1.waitForText('Approve merge');
+    await tab1.clickButtonByText('Approve merge');
+    await tab1.waitForText('10 meals · 5,760 kcal');
 
+    await tab1.eval("document.getElementById('meal-title-input').closest('details').open = true");
     await tab1.eval(`(() => {
       const cal = document.getElementById('meal-calories-input');
       const carbs = document.getElementById('meal-carbs-input');
@@ -477,13 +493,14 @@ async function main() {
       setVal(carbs, '62');
     })()`);
     await sleep(150);
-    await tab1.clickButtonByText('Save Manual Edit (Bumps Version)');
-    await tab1.waitForText('10 · 5,830 kcal');
+    await tab1.clickButtonByText('Save changes');
+    await tab1.waitForText('10 meals · 5,830 kcal');
 
-    await tab1.clickButtonByText('Undo Applied Merge');
+    await tab1.eval("document.getElementById('meal-title-input').closest('details').open = false");
+    await tab1.clickButtonByText('Undo merge');
     await tab1.waitForText('HTTP 409 UNDO_CONFLICT');
-    await tab1.waitForText('Undo Conflict — Nutrition Consistency Protected (0 Mutations)');
-    await tab1.waitForText('10 · 5,830 kcal'); // split log NOT reactivated!
+    await tab1.waitForText('The merged values changed. Choose which version to keep.');
+    await tab1.waitForText('10 meals · 5,830 kcal'); // split log NOT reactivated!
     await tab1.screenshotFullPage(
       path.join(screenshotsDir, '3b-ai-log-change-review-undo-conflict.png')
     );
@@ -497,6 +514,8 @@ async function main() {
     // =========================================================================
     const { cdp: tab3 } = await openNewTab(`${APP_URL}/?tab=ai`);
     await tab3.setViewport(1280, 900);
+    await tab3.waitForText('Review a lunch merge');
+    await tab3.eval("document.getElementById('meal-title-input').closest('details').open = true");
     await tab3.waitForText('Member Meal Editor (meal_aug21_a)');
     await tab3.eval(`(() => {
       const title = document.getElementById('meal-title-input');
@@ -510,24 +529,24 @@ async function main() {
       setVal(carbs, '75');
     })()`);
     await sleep(150);
-    await tab3.clickButtonByText('Save Manual Edit (Bumps Version)');
+    await tab3.clickButtonByText('Save changes');
     await tab3.waitForText('Saved manual edit to meal_aug21_a (now v8)');
     tab3.close();
 
     // Back in Context 1 (still displaying stale v7 / 62g conflict!): click Discard -> MUST reject 409 STALE_UNDO_CONFLICT!
-    await tab1.clickButtonByText('Discard Nutrition Edit & Restore Split Logs');
+    await tab1.clickButtonByText('Discard edit and restore both entries');
     await tab1.waitForText('HTTP 409 STALE_UNDO_CONFLICT');
-    await tab1.waitForText('current 75g');
+    await tab1.waitForText('Now 75g');
     await tab1.waitForText('Updated Lunch Bowl — Context 2');
-    await tab1.waitForText('10 · 5,830 kcal'); // zero mutation, split still merged!
+    await tab1.waitForText('10 meals · 5,830 kcal'); // zero mutation, split still merged!
     await tab1.screenshotFullPage(
       path.join(screenshotsDir, '3c-stale-undo-conflict-blocked.png')
     );
 
-    // Now review the UPDATED conflict (75g, v8) and confirm Discard -> restores 11 · 5,760 kcal AND preserves new title!
-    await tab1.clickButtonByText('Discard Nutrition Edit & Restore Split Logs');
+    // Now review the UPDATED conflict (75g, v8) and confirm Discard -> restores 11 meals · 5,760 kcal AND preserves new title!
+    await tab1.clickButtonByText('Discard edit and restore both entries');
     await tab1.waitForText('Conflict resolved: atomically restored pre-merge nutrition');
-    await tab1.waitForText('11 · 5,760 kcal');
+    await tab1.waitForText('11 meals · 5,760 kcal');
     await tab1.waitForText('+31 mg/dL');
     await tab1.waitForText('Updated Lunch Bowl — Context 2');
 
@@ -535,14 +554,16 @@ async function main() {
     // NEW REGRESSION 1 (SAME-MEAL PROTOCOL ENFORCEMENT IN BROWSER)
     // Deliver Pair 4 (3/3 valid) -> edit Pair 3 walk lunch to Synthetic pizza and soda (135g) -> Pair 3 Excluded (meal)!
     // =========================================================================
-    await tab1.clickButtonByText('Reset Demo');
+    await tab1.clickButtonByText('Reset demo');
     await sleep(500);
-    await tab1.clickButtonByText('1. Personal Experiment Review');
-    await tab1.clickButtonByText('2. Deliver Delayed Apple Health Backfill');
-    await tab1.waitForText('Observed paired difference: -16 mg/dL');
-    await tab1.waitForText('3 / 3');
+    await tab1.eval(`document.getElementById('tab-experiment').click()`);
+    await tab1.clickButtonByText('Deliver readings');
+    await tab1.waitForText('-16 mg/dL');
+    await tab1.waitForText('3 included');
 
-    await tab1.clickButtonByText('3. AI Log Change Review');
+    await tab1.eval(`document.getElementById('tab-ai').click()`);
+    await tab1.waitForText('Manual editor and activity');
+    await tab1.eval(`document.getElementById('meal-title-input').closest('details').open = true`);
     await tab1.waitForText('Member Meal Editor (meal_aug21_a)');
     await tab1.eval(`(() => {
       const title = document.getElementById('meal-title-input');
@@ -556,11 +577,15 @@ async function main() {
       setVal(carbs, '135');
     })()`);
     await sleep(150);
-    await tab1.clickButtonByText('Save Manual Edit (Bumps Version)');
+    await tab1.clickButtonByText('Save changes');
     await tab1.waitForText('Saved manual edit to meal_aug21_a');
 
-    await tab1.clickButtonByText('1. Personal Experiment Review');
-    await tab1.waitForText('Inconclusive — 2 of 3 valid pairs');
+    await tab1.eval(`document.getElementById('tab-experiment').click()`);
+    await tab1.waitForText('Inconclusive');
+    await tab1.waitForText('2 of 3 valid pairs');
+    await tab1.eval(`document.querySelector('[data-testid="exp-pair-3"]').click()`);
+    await tab1.waitForText('Pair 3 · Excluded');
+    await tab1.eval(`document.querySelector('.exp-more').open = true`);
     await tab1.waitForText('Excluded (meal)');
     await tab1.waitForText('Synthetic pizza and soda');
     await tab1.screenshotFullPage(

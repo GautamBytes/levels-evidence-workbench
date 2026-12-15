@@ -1708,6 +1708,18 @@ export class WorkbenchStore {
       }
       const nextVersion = current.recordVersion + 1;
       const now = new Date().toISOString();
+      if (patch.title !== undefined && !patch.title.trim()) {
+        throw new DomainError(422, 'INVALID_TITLE', 'Enter a meal name before saving.');
+      }
+      if (patch.loggedAtIso !== undefined && !Number.isFinite(Date.parse(patch.loggedAtIso))) {
+        throw new DomainError(422, 'INVALID_TIME', 'Enter a valid time for the meal.');
+      }
+      for (const field of ['calories','carbsG','proteinG','fatG','fiberG'] as const) {
+        const value = patch[field];
+        if (value !== undefined && (!Number.isFinite(value) || value < 0)) {
+          throw new DomainError(422, 'INVALID_QUANTITY', 'Enter a nonnegative number for ' + field + '.');
+        }
+      }
       const nextTitle = patch.title ?? current.title;
       let nextTemplateId: string | null =
         patch.mealTemplateId !== undefined ? patch.mealTemplateId : current.mealTemplateId;
