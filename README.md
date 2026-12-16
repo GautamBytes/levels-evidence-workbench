@@ -1,5 +1,7 @@
 # Levels Evidence Workbench
 
+[Watch the 2:52 demo](https://drive.google.com/file/d/1EINyyn7y1KkmmguLJ5niOOYrbJAhISxn/view)
+
 > **Independent Levels-inspired prototype.** Built with synthetic member data (`Elena Park`), locally generated synthetic lab PDFs, and a local SQLite WAL + MCP stdio server. Makes **zero** live Levels, Apple Health, or AI API calls and contains **zero** real health records. All analytical outputs are descriptive (non-diagnostic), and all Levels Pro clinician review actions are explicitly simulated.
 
 ## Overview
